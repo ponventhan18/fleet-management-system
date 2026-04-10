@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FleetOps — Fleet Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg2: #111520;
+    --bg3: #161c2d;
+    --panel: #1a2133;
+    --border: #2a3550;
+    --accent: #00d4ff;
+    --accent2: #7c5cfc;
+    --green: #00e676;
+    --amber: #ffab00;
+    --red: #ff5252;
+    --text: #e8edf8;
+    --muted: #6b7a99;
+    --font-head: 'Rajdhani', sans-serif;
+    --font-body: 'IBM Plex Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID SCANLINE BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* ── TOPBAR ── */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(11,14,20,.9);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem;
+    height: 60px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--font-head);
+    font-size: 22px; font-weight: 700; letter-spacing: 2px;
+    color: var(--accent);
+  }
+  .logo-icon {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .header-right { display: flex; align-items: center; gap: 1rem; }
+  .clock {
+    font-family: var(--font-mono);
+    font-size: 13px; color: var(--muted);
+  }
+  .live-dot {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--green);
+    font-family: var(--font-mono);
+  }
+  .live-dot::before {
+    content: '';
+    width: 7px; height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%,100%{opacity:1;transform:scale(1)}
+    50%{opacity:.4;transform:scale(1.4)}
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .app { display: flex; min-height: calc(100vh - 60px); position: relative; z-index: 1; }
+
+  /* ── SIDEBAR ── */
+  nav {
+    width: 220px; flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 0;
+    display: flex; flex-direction: column;
+  }
+  .nav-section-label {
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    padding: 0 1.25rem; margin-bottom: .5rem; margin-top: 1rem;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: .65rem 1.25rem;
+    font-size: 14px; font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all .15s;
+    user-select: none;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,.03); }
+  .nav-item.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: rgba(0,212,255,.05);
+  }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-badge {
+    margin-left: auto;
+    background: var(--accent2);
+    color: #fff; font-size: 10px;
+    padding: 1px 6px; border-radius: 10px;
+  }
+
+  /* ── MAIN CONTENT ── */
+  main { flex: 1; padding: 2rem; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  .page-title {
+    font-family: var(--font-head);
+    font-size: 28px; font-weight: 700; letter-spacing: 1px;
+    margin-bottom: .25rem;
+  }
+  .page-sub { font-size: 13px; color: var(--muted); margin-bottom: 1.75rem; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px,1fr));
+    gap: 1rem; margin-bottom: 1.75rem;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    position: relative; overflow: hidden;
+    transition: transform .2s, border-color .2s;
+  }
+  .kpi:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .kpi::after {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .kpi.blue::after  { background: var(--accent); }
+  .kpi.purple::after{ background: var(--accent2); }
+  .kpi.green::after { background: var(--green); }
+  .kpi.amber::after { background: var(--amber); }
+  .kpi.red::after   { background: var(--red); }
+  .kpi-label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: .5rem; }
+  .kpi-value { font-family: var(--font-head); font-size: 32px; font-weight: 700; line-height: 1; }
+  .kpi-delta { font-size: 12px; color: var(--muted); margin-top: .35rem; }
+  .kpi-delta.up   { color: var(--green); }
+  .kpi-delta.down { color: var(--red); }
+
+  /* ── TABLE PANEL ── */
+  .panel-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .9rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-head-title {
+    font-family: var(--font-head);
+    font-size: 16px; font-weight: 600; letter-spacing: .5px;
+  }
+  .panel-actions { display: flex; gap: .5rem; align-items: center; }
+
+  .search-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .4rem .75rem;
+    font-size: 13px; color: var(--text);
+    font-family: var(--font-body);
+    width: 200px;
+    transition: border-color .2s;
+  }
+  .search-box:focus { outline: none; border-color: var(--accent); }
+  .search-box::placeholder { color: var(--muted); }
+
+  .btn {
+    padding: .4rem .9rem;
+    border-radius: 6px;
+    font-size: 13px; font-weight: 500;
+    cursor: pointer; border: none;
+    font-family: var(--font-body);
+    transition: all .15s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #0099bb);
+    color: #000;
+  }
+  .btn-primary:hover { opacity: .85; transform: translateY(-1px); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--red);
+    color: var(--red); font-size: 12px; padding: .3rem .7rem;
+  }
+  .btn-danger:hover { background: rgba(255,82,82,.1); }
+  .btn-edit {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted); font-size: 12px; padding: .3rem .7rem;
+  }
+  .btn-edit:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--bg3); }
+  th {
+    text-align: left; padding: .75rem 1rem;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); font-weight: 500;
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: .8rem 1rem; border-bottom: 1px solid rgba(42,53,80,.5); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover { background: rgba(255,255,255,.02); }
+
+  /* ── STATUS BADGES ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: .2rem .6rem; border-radius: 20px;
+    font-size: 11px; font-weight: 500;
+    font-family: var(--font-mono);
+  }
+  .badge::before { content:''; width:5px;height:5px;border-radius:50%; }
+  .badge-active  { background:rgba(0,230,118,.12); color:var(--green); border:1px solid rgba(0,230,118,.3); }
+  .badge-active::before  { background:var(--green); }
+  .badge-idle    { background:rgba(255,171,0,.12); color:var(--amber); border:1px solid rgba(255,171,0,.3); }
+  .badge-idle::before    { background:var(--amber); }
+  .badge-maint   { background:rgba(255,82,82,.12); color:var(--red); border:1px solid rgba(255,82,82,.3); }
+  .badge-maint::before   { background:var(--red); }
+  .badge-assigned{ background:rgba(124,92,252,.12); color:var(--accent2); border:1px solid rgba(124,92,252,.3); }
+  .badge-assigned::before{ background:var(--accent2); }
+
+  /* ── FUEL BAR ── */
+  .fuel-bar { width: 80px; height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .fuel-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,.7);
+    backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: min(460px, 95vw);
+    max-height: 90vh; overflow-y: auto;
+    animation: slideUp .2s ease;
+  }
+  @keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-title { font-family: var(--font-head); font-size: 18px; font-weight: 600; }
+  .modal-close {
+    background: none; border: none; color: var(--muted);
+    font-size: 20px; cursor: pointer; line-height: 1;
+    transition: color .15s;
+  }
+  .modal-close:hover { color: var(--text); }
+  .modal-body { padding: 1.5rem; }
+  .modal-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: .75rem;
+  }
+
+  /* ── FORM ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: .4rem; }
+  .form-group.full { grid-column: span 2; }
+  .form-label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .form-input, .form-select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .55rem .85rem;
+    font-size: 13px; color: var(--text);
+    font-family: var(--font-body);
+    transition: border-color .2s;
+    width: 100%;
+  }
+  .form-input:focus, .form-select:focus { outline: none; border-color: var(--accent); }
+  .form-select option { background: var(--panel); }
+
+  /* ── SERVLET SECTION ── */
+  .servlet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 12px; line-height: 1.7;
+    color: #a8b9d0;
+    overflow-x: auto; white-space: pre;
+  }
+  .code-keyword { color: #7c5cfc; }
+  .code-string  { color: #00e676; }
+  .code-comment { color: #4a5a7a; }
+  .code-type    { color: #00d4ff; }
+  .code-method  { color: #ffab00; }
+
+  .arch-flow {
+    display: flex; align-items: center; justify-content: center;
+    gap: .5rem; flex-wrap: wrap; margin: 1.5rem 0;
+  }
+  .arch-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .6rem 1.1rem;
+    font-size: 13px; font-weight: 500;
+    text-align: center;
+  }
+  .arch-box.hl { border-color: var(--accent); color: var(--accent); }
+  .arch-arrow { color: var(--muted); font-size: 18px; }
+
+  /* ── MAP PLACEHOLDER ── */
+  .map-area {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    height: 260px;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: .75rem;
+    color: var(--muted); font-size: 13px;
+    position: relative; overflow: hidden;
+  }
+  .map-grid-lines {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,.07) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+  .map-dot {
+    position: absolute;
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s infinite;
+  }
+  .map-label { position: relative; z-index: 1; font-family: var(--font-mono); font-size: 11px; }
+
+  /* ── TOAST ── */
+  .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 200; display: flex; flex-direction: column; gap: .5rem; }
+  .toast {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .75rem 1.1rem;
+    font-size: 13px;
+    display: flex; align-items: center; gap: .6rem;
+    animation: slideRight .3s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    min-width: 220px;
+  }
+  @keyframes slideRight { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+  .toast-icon { font-size: 15px; }
+
+  /* ── TRIP TIMELINE ── */
+  .timeline { padding: 1rem 1.5rem; }
+  .tl-item { display: flex; gap: 1rem; padding-bottom: 1.25rem; position: relative; }
+  .tl-item:not(:last-child)::before {
+    content: ''; position: absolute;
+    left: 7px; top: 18px; bottom: 0;
+    width: 1px; background: var(--border);
+  }
+  .tl-dot {
+    width: 15px; height: 15px; border-radius: 50%; flex-shrink: 0; margin-top: 2px;
+    border: 2px solid;
+  }
+  .tl-dot.active { border-color: var(--green); background: rgba(0,230,118,.2); }
+  .tl-dot.done   { border-color: var(--accent); background: rgba(0,212,255,.2); }
+  .tl-dot.idle   { border-color: var(--amber); background: rgba(255,171,0,.2); }
+  .tl-content { flex: 1; }
+  .tl-title { font-size: 14px; font-weight: 500; }
+  .tl-meta  { font-size: 12px; color: var(--muted); margin-top: 2px; font-family: var(--font-mono); }
+
+  /* ── ROLE CARDS ── */
+  .role-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .role-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1.25rem;
+    transition: border-color .2s, transform .2s;
+  }
+  .role-card:hover { border-color: var(--accent2); transform: translateY(-2px); }
+  .role-icon-big { font-size: 28px; margin-bottom: .75rem; }
+  .role-title { font-family: var(--font-head); font-size: 17px; font-weight: 600; margin-bottom: .5rem; }
+  .role-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .role-examples { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .35rem; }
+  .tag {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 4px; padding: .15rem .5rem;
+    font-size: 11px; font-family: var(--font-mono); color: var(--muted);
+  }
+
+  /* ── INTERACTION DEMO ── */
+  .interact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  .interact-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1.25rem;
+  }
+  .interact-label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: .75rem; }
+  .demo-box {
+    width: 80px; height: 50px; border-radius: 8px; background: var(--accent2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: #fff; cursor: pointer; transition: all .3s;
+    user-select: none;
+  }
+  .color-row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+  .color-dot {
+    width: 24px; height: 24px; border-radius: 50%;
+    cursor: pointer; border: 2px solid transparent; transition: all .15s;
+  }
+  .color-dot:hover, .color-dot.active { border-color: var(--text); transform: scale(1.15); }
+  .range-val { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+  input[type=range] {
+    width: 100%; accent-color: var(--accent); cursor: pointer;
+    margin: .5rem 0;
+  }
+  #dom-output {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: .75rem; font-family: var(--font-mono); font-size: 11px;
+    color: #7a9abf; line-height: 1.6; min-height: 80px; white-space: pre;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media(max-width:768px){
+    nav{display:none} .servlet-grid,.role-grid,.interact-grid{grid-template-columns:1fr}
+    .form-grid{grid-template-columns:1fr} .form-group.full{grid-column:span 1}
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚛</div>
+    FLEETOPS
+  </div>
+  <div class="header-right">
+    <span class="live-dot">LIVE</span>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <nav id="sidebar">
+    <div class="nav-section-label">Main</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">📊</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('vehicles')">
+      <span class="nav-icon">🚗</span> Vehicles
+      <span class="nav-badge" id="nb-vehicles">5</span>
+    </div>
+    <div class="nav-item" onclick="showPage('drivers')">
+      <span class="nav-icon">👤</span> Drivers
+    </div>
+    <div class="nav-item" onclick="showPage('trips')">
+      <span class="nav-icon">🗺️</span> Trips
+    </div>
+    <div class="nav-section-label">Learn</div>
+    <div class="nav-item" onclick="showPage('dhtml')">
+      <span class="nav-icon">💡</span> DHTML Explained
+    </div>
+    <div class="nav-item" onclick="showPage('servlet')">
+      <span class="nav-icon">⚙️</span> Servlet Layer
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- ══ DASHBOARD ══ -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-title">Dashboard</div>
+      <div class="page-sub">Real-time fleet overview — <span id="dash-date"></span></div>
+
+      <div class="kpi-grid">
+        <div class="kpi blue">
+          <div class="kpi-label">Total Vehicles</div>
+          <div class="kpi-value" id="kpi-total">5</div>
+          <div class="kpi-delta up">↑ 1 this month</div>
+        </div>
+        <div class="kpi green">
+          <div class="kpi-label">Active</div>
+          <div class="kpi-value" id="kpi-active" style="color:var(--green)">0</div>
+          <div class="kpi-delta">On route now</div>
+        </div>
+        <div class="kpi amber">
+          <div class="kpi-label">Idle</div>
+          <div class="kpi-value" id="kpi-idle" style="color:var(--amber)">0</div>
+          <div class="kpi-delta">Standing by</div>
+        </div>
+        <div class="kpi red">
+          <div class="kpi-label">Maintenance</div>
+          <div class="kpi-value" id="kpi-maint" style="color:var(--red)">0</div>
+          <div class="kpi-delta down">Needs attention</div>
+        </div>
+        <div class="kpi purple">
+          <div class="kpi-label">Total Drivers</div>
+          <div class="kpi-value" id="kpi-drivers">5</div>
+          <div class="kpi-delta">Registered</div>
+        </div>
+        <div class="kpi blue">
+          <div class="kpi-label">Trips Today</div>
+          <div class="kpi-value" id="kpi-trips">3</div>
+          <div class="kpi-delta up">↑ 2 vs yesterday</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem">
+        <!-- Map -->
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-head-title">Live Vehicle Tracking</span>
+            <span class="badge badge-active">LIVE</span>
+          </div>
+          <div style="padding:1rem">
+            <div class="map-area">
+              <div class="map-grid-lines"></div>
+              <div class="map-dot" style="left:30%;top:40%"></div>
+              <div class="map-dot" style="left:55%;top:30%;animation-delay:.5s"></div>
+              <div class="map-dot" style="left:70%;top:60%;animation-delay:1s"></div>
+              <span class="map-label" style="z-index:1;margin-top:2rem">📍 3 vehicles on route</span>
+              <span class="map-label">Tamil Nadu Region</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent trips -->
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-head-title">Recent Trips</span>
+          </div>
+          <div class="timeline" id="dashTrips"></div>
+        </div>
+      </div>
+
+      <!-- Vehicle summary table -->
+      <div class="panel-box">
+        <div class="panel-head">
+          <span class="panel-head-title">Fleet Summary</span>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Vehicle ID</th><th>Type</th><th>Driver</th><th>Fuel</th><th>Status</th>
+          </tr></thead>
+          <tbody id="dash-vehicle-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══ VEHICLES ══ -->
+    <div id="page-vehicles" class="page">
+      <div class="page-title">Vehicles</div>
+      <div class="page-sub">Manage your fleet — add, edit, and monitor all vehicles</div>
+
+      <div class="panel-box">
+        <div class="panel-head">
+          <span class="panel-head-title">All Vehicles</span>
+          <div class="panel-actions">
+            <input class="search-box" id="vSearch" placeholder="🔍  Search vehicles…" oninput="renderVehicles()">
+            <select class="search-box" style="width:130px" id="vFilter" onchange="renderVehicles()">
+              <option value="">All statuses</option>
+              <option>Active</option><option>Idle</option><option>Maintenance</option>
+            </select>
+            <button class="btn btn-primary" onclick="openModal('vehicle')">+ Add Vehicle</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Vehicle ID</th><th>Type</th><th>Driver</th><th>Location</th><th>Fuel</th><th>Status</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="vTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══ DRIVERS ══ -->
+    <div id="page-drivers" class="page">
+      <div class="page-title">Drivers</div>
+      <div class="page-sub">Driver roster and assignments</div>
+
+      <div class="panel-box">
+        <div class="panel-head">
+          <span class="panel-head-title">Driver Roster</span>
+          <div class="panel-actions">
+            <input class="search-box" id="dSearch" placeholder="🔍  Search drivers…" oninput="renderDrivers()">
+            <button class="btn btn-primary" onclick="openModal('driver')">+ Add Driver</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Driver ID</th><th>Name</th><th>Licence</th><th>Assigned Vehicle</th><th>Trips</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="dTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══ TRIPS ══ -->
+    <div id="page-trips" class="page">
+      <div class="page-title">Trip Log</div>
+      <div class="page-sub">All recorded journeys</div>
+
+      <div class="panel-box">
+        <div class="panel-head">
+          <span class="panel-head-title">All Trips</span>
+          <div class="panel-actions">
+            <button class="btn btn-primary" onclick="openModal('trip')">+ Log Trip</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Trip ID</th><th>Vehicle</th><th>Driver</th><th>Route</th><th>Distance</th><th>Date</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="tTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══ DHTML EXPLAINED ══ -->
+    <div id="page-dhtml" class="page">
+      <div class="page-title">DHTML Explained</div>
+      <div class="page-sub">How HTML, CSS and JavaScript work together in this application</div>
+
+      <div class="role-grid">
+        <div class="role-card">
+          <div class="role-icon-big">🏗️</div>
+          <div class="role-title" style="color:var(--accent)">HTML — Structure</div>
+          <div class="role-desc">Defines the semantic skeleton of every page: tables, forms, buttons, headings. It answers <em>what exists</em> on the page. Without HTML there is no content to style or control.</div>
+          <div class="role-examples">
+            <span class="tag">&lt;table&gt;</span>
+            <span class="tag">&lt;form&gt;</span>
+            <span class="tag">&lt;input&gt;</span>
+            <span class="tag">&lt;button&gt;</span>
+            <span class="tag">&lt;select&gt;</span>
+          </div>
+        </div>
+        <div class="role-card">
+          <div class="role-icon-big">🎨</div>
+          <div class="role-title" style="color:var(--accent2)">CSS — Presentation</div>
+          <div class="role-desc">Controls colour, spacing, animations, hover states and layout. It answers <em>how it looks</em>. CSS transitions and keyframe animations run entirely without JavaScript for performance.</div>
+          <div class="role-examples">
+            <span class="tag">:hover</span>
+            <span class="tag">@keyframes</span>
+            <span class="tag">grid</span>
+            <span class="tag">transition</span>
+            <span class="tag">var()</span>
+          </div>
+        </div>
+        <div class="role-card">
+          <div class="role-icon-big">⚡</div>
+          <div class="role-title" style="color:var(--green)">JavaScript — Behaviour</div>
+          <div class="role-desc">Listens to events, mutates the DOM, manages application state, filters data and opens modals. It answers <em>what it does</em>. JS is the engine that makes the page dynamic.</div>
+          <div class="role-examples">
+            <span class="tag">addEventListener</span>
+            <span class="tag">innerHTML</span>
+            <span class="tag">classList</span>
+            <span class="tag">Array.filter</span>
+            <span class="tag">JSON</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="interact-grid">
+        <!-- CSS colour demo -->
+        <div class="interact-card">
+          <div class="interact-label">CSS — Live colour mutation via JS</div>
+          <div id="colorBox" class="demo-box" style="width:100%;height:60px;border-radius:8px;font-size:13px">Click a colour</div>
+          <div class="color-row" id="colorPicker">
+            <div class="color-dot active" style="background:#7c5cfc" onclick="setColor('#7c5cfc',this)"></div>
+            <div class="color-dot" style="background:#00d4ff" onclick="setColor('#00d4ff',this)"></div>
+            <div class="color-dot" style="background:#00e676" onclick="setColor('#00e676',this)"></div>
+            <div class="color-dot" style="background:#ff5252" onclick="setColor('#ff5252',this)"></div>
+            <div class="color-dot" style="background:#ffab00" onclick="setColor('#ffab00',this)"></div>
+          </div>
+          <div style="margin-top:.75rem;font-size:12px;color:var(--muted)">JS sets <code style="color:var(--accent)">element.style.background</code> — instant CSS mutation.</div>
+        </div>
+
+        <!-- Range slider -->
+        <div class="interact-card">
+          <div class="interact-label">CSS — font size control via range slider</div>
+          <div id="sizeText" style="font-family:var(--font-head);font-size:20px;font-weight:600;transition:font-size .2s">FleetOps</div>
+          <input type="range" min="12" max="48" value="20" id="sizeSlider" oninput="updateSize(this.value)">
+          <div class="range-val">font-size: <span id="sizeVal">20</span>px</div>
+          <div style="margin-top:.5rem;font-size:12px;color:var(--muted)">JS reads slider value → writes <code style="color:var(--accent)">element.style.fontSize</code></div>
+        </div>
+
+        <!-- DOM list -->
+        <div class="interact-card">
+          <div class="interact-label">JavaScript — DOM element creation</div>
+          <div style="display:flex;gap:.5rem;margin-bottom:.75rem">
+            <input class="form-input" id="newTagInput" placeholder="Enter tag text…" style="flex:1">
+            <button class="btn btn-primary" onclick="addTag()">Add</button>
+          </div>
+          <div id="tagContainer" style="display:flex;flex-wrap:wrap;gap:.4rem;min-height:30px"></div>
+          <div style="margin-top:.75rem;font-size:12px;color:var(--muted)">JS creates a new <code style="color:var(--accent)">&lt;span&gt;</code> element and appends it to the DOM.</div>
+        </div>
+
+        <!-- DOM snapshot -->
+        <div class="interact-card">
+          <div class="interact-label">DOM — Live tree snapshot</div>
+          <div id="dom-output"></div>
+          <button class="btn btn-ghost" style="margin-top:.75rem;font-size:12px" onclick="refreshDOMSnapshot()">↻ Refresh snapshot</button>
+        </div>
+      </div>
+
+      <!-- Interaction flow diagram -->
+      <div class="panel-box">
+        <div class="panel-head"><span class="panel-head-title">User Interaction → DOM Update Flow</span></div>
+        <div style="padding:1.5rem">
+          <div class="arch-flow">
+            <div class="arch-box">User Action<br><small style="color:var(--muted)">click / type / slide</small></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box hl">JS Event Listener<br><small>addEventListener</small></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box">State Update<br><small style="color:var(--muted)">array / variable</small></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box hl">DOM Mutation<br><small>innerHTML / classList</small></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box">CSS Re-render<br><small style="color:var(--muted)">browser paints</small></div>
+          </div>
+          <div style="font-size:13px;color:var(--muted);text-align:center">Every interactive feature in this app follows this exact cycle.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SERVLET ══ -->
+    <div id="page-servlet" class="page">
+      <div class="page-title">Servlet Layer</div>
+      <div class="page-sub">How the Java Servlet back-end connects to this HTML front-end</div>
+
+      <!-- Architecture -->
+      <div class="panel-box" style="margin-bottom:1.5rem">
+        <div class="panel-head"><span class="panel-head-title">Three-Tier Architecture</span></div>
+        <div style="padding:1.5rem">
+          <div class="arch-flow">
+            <div class="arch-box hl">Browser<br><small>HTML + JS</small></div>
+            <div class="arch-arrow">⇄ HTTP</div>
+            <div class="arch-box hl">Servlet<br><small>doGet / doPost</small></div>
+            <div class="arch-arrow">⇄ JDBC</div>
+            <div class="arch-box hl">Database<br><small>MySQL / Oracle</small></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.25rem">
+            <div style="font-size:12px;color:var(--muted);text-align:center">HTML form submits GET/POST to <code style="color:var(--accent)">/fleet/*</code> URL</div>
+            <div style="font-size:12px;color:var(--muted);text-align:center">Servlet reads params, runs business logic, queries DB via DAO</div>
+            <div style="font-size:12px;color:var(--muted);text-align:center">Returns JSON → JS updates the DOM without page reload</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Code examples -->
+      <div class="servlet-grid">
+        <div>
+          <div class="panel-box">
+            <div class="panel-head"><span class="panel-head-title">GET /fleet/vehicles</span></div>
+            <div class="code-block"><span class="code-comment">// FleetServlet.java</span>
+<span class="code-keyword">@WebServlet</span>(<span class="code-string">"/fleet/vehicles"</span>)
+<span class="code-keyword">public class</span> <span class="code-type">FleetServlet</span> <span class="code-keyword">extends</span> <span class="code-type">HttpServlet</span> {
+
+  <span class="code-keyword">protected void</span> <span class="code-method">doGet</span>(<span class="code-type">HttpServletRequest</span> req,
+                        <span class="code-type">HttpServletResponse</span> res)
+      <span class="code-keyword">throws</span> <span class="code-type">ServletException</span>, <span class="code-type">IOException</span> {
+
+    res.<span class="code-method">setContentType</span>(<span class="code-string">"application/json"</span>);
+    <span class="code-type">FleetDAO</span> dao = <span class="code-keyword">new</span> <span class="code-type">FleetDAO</span>();
+    <span class="code-type">List</span>&lt;<span class="code-type">Vehicle</span>&gt; list = dao.<span class="code-method">getAllVehicles</span>();
+    <span class="code-type">Gson</span> gson = <span class="code-keyword">new</span> <span class="code-type">Gson</span>();
+    res.<span class="code-method">getWriter</span>().<span class="code-method">write</span>(gson.<span class="code-method">toJson</span>(list));
+  }
+}</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-box">
+            <div class="panel-head"><span class="panel-head-title">POST /fleet/addVehicle</span></div>
+            <div class="code-block"><span class="code-keyword">protected void</span> <span class="code-method">doPost</span>(<span class="code-type">HttpServletRequest</span> req,
+                         <span class="code-type">HttpServletResponse</span> res)
+    <span class="code-keyword">throws</span> <span class="code-type">ServletException</span>, <span class="code-type">IOException</span> {
+
+  <span class="code-type">String</span> id   = req.<span class="code-method">getParameter</span>(<span class="code-string">"vehicleId"</span>);
+  <span class="code-type">String</span> type = req.<span class="code-method">getParameter</span>(<span class="code-string">"vehicleType"</span>);
+  <span class="code-type">String</span> drv  = req.<span class="code-method">getParameter</span>(<span class="code-string">"driver"</span>);
+  <span class="code-keyword">int</span>    fuel = <span class="code-type">Integer</span>.<span class="code-method">parseInt</span>(
+                  req.<span class="code-method">getParameter</span>(<span class="code-string">"fuel"</span>));
+
+  <span class="code-type">Vehicle</span> v = <span class="code-keyword">new</span> <span class="code-type">Vehicle</span>(id, type, drv, fuel);
+  <span class="code-keyword">new</span> <span class="code-type">FleetDAO</span>().<span class="code-method">insertVehicle</span>(v);
+
+  res.<span class="code-method">sendRedirect</span>(<span class="code-string">"/fleet/vehicles"</span>);
+}</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-box">
+            <div class="panel-head"><span class="panel-head-title">DAO — JDBC Layer</span></div>
+            <div class="code-block"><span class="code-keyword">public class</span> <span class="code-type">FleetDAO</span> {
+  <span class="code-keyword">private</span> <span class="code-type">Connection</span> <span class="code-method">getConn</span>() <span class="code-keyword">throws</span> <span class="code-type">SQLException</span> {
+    <span class="code-keyword">return</span> <span class="code-type">DriverManager</span>.<span class="code-method">getConnection</span>(
+      <span class="code-string">"jdbc:mysql://localhost/fleetdb"</span>,
+      <span class="code-string">"root"</span>, <span class="code-string">"password"</span>);
+  }
+
+  <span class="code-keyword">public</span> <span class="code-type">List</span>&lt;<span class="code-type">Vehicle</span>&gt; <span class="code-method">getAllVehicles</span>() {
+    <span class="code-type">List</span>&lt;<span class="code-type">Vehicle</span>&gt; list = <span class="code-keyword">new</span> <span class="code-type">ArrayList</span>&lt;&gt;();
+    <span class="code-type">String</span> sql = <span class="code-string">"SELECT * FROM vehicles"</span>;
+    <span class="code-keyword">try</span>(<span class="code-type">PreparedStatement</span> ps =
+          <span class="code-method">getConn</span>().<span class="code-method">prepareStatement</span>(sql);
+        <span class="code-type">ResultSet</span> rs = ps.<span class="code-method">executeQuery</span>()) {
+      <span class="code-keyword">while</span>(rs.<span class="code-method">next</span>())
+        list.<span class="code-method">add</span>(<span class="code-method">mapRow</span>(rs));
+    } <span class="code-keyword">catch</span>(<span class="code-type">SQLException</span> e){ e.<span class="code-method">printStackTrace</span>(); }
+    <span class="code-keyword">return</span> list;
+  }
+}</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-box">
+            <div class="panel-head"><span class="panel-head-title">HTML Form → Servlet</span></div>
+            <div class="code-block"><span class="code-comment">&lt;!-- addVehicle.html --&gt;</span>
+&lt;<span class="code-type">form</span> <span class="code-keyword">action</span>=<span class="code-string">"/fleet/addVehicle"</span>
+      <span class="code-keyword">method</span>=<span class="code-string">"POST"</span>&gt;
+
+  &lt;<span class="code-type">input</span> <span class="code-keyword">name</span>=<span class="code-string">"vehicleId"</span>
+         <span class="code-keyword">placeholder</span>=<span class="code-string">"TN01-AA-0001"</span>&gt;
+
+  &lt;<span class="code-type">select</span> <span class="code-keyword">name</span>=<span class="code-string">"vehicleType"</span>&gt;
+    &lt;<span class="code-type">option</span>&gt;Truck&lt;/<span class="code-type">option</span>&gt;
+    &lt;<span class="code-type">option</span>&gt;Van&lt;/<span class="code-type">option</span>&gt;
+  &lt;/<span class="code-type">select</span>&gt;
+
+  &lt;<span class="code-type">input</span> <span class="code-keyword">name</span>=<span class="code-string">"driver"</span>&gt;
+  &lt;<span class="code-type">input</span> <span class="code-keyword">name</span>=<span class="code-string">"fuel"</span> <span class="code-keyword">type</span>=<span class="code-string">"number"</span>&gt;
+
+  &lt;<span class="code-type">button</span> <span class="code-keyword">type</span>=<span class="code-string">"submit"</span>&gt;Add Vehicle&lt;/<span class="code-type">button</span>&gt;
+&lt;/<span class="code-type">form</span>&gt;</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SQL schema -->
+      <div class="panel-box" style="margin-top:1.5rem">
+        <div class="panel-head"><span class="panel-head-title">MySQL Schema</span></div>
+        <div class="code-block" style="padding:1.25rem"><span class="code-comment">-- Fleet Management Database Schema</span>
+<span class="code-keyword">CREATE TABLE</span> vehicles (
+  vehicle_id   <span class="code-type">VARCHAR(20)</span>  <span class="code-keyword">PRIMARY KEY</span>,
+  type         <span class="code-type">VARCHAR(20)</span>  <span class="code-keyword">NOT NULL</span>,
+  driver       <span class="code-type">VARCHAR(60)</span>,
+  location     <span class="code-type">VARCHAR(60)</span>,
+  fuel_pct     <span class="code-type">INT</span>          <span class="code-keyword">DEFAULT</span> 100,
+  status       <span class="code-type">ENUM</span>(<span class="code-string">'Active'</span>,<span class="code-string">'Idle'</span>,<span class="code-string">'Maintenance'</span>) <span class="code-keyword">DEFAULT</span> <span class="code-string">'Idle'</span>,
+  created_at   <span class="code-type">TIMESTAMP</span>    <span class="code-keyword">DEFAULT</span> <span class="code-type">CURRENT_TIMESTAMP</span>
+);
+
+<span class="code-keyword">CREATE TABLE</span> drivers (
+  driver_id    <span class="code-type">VARCHAR(10)</span>  <span class="code-keyword">PRIMARY KEY</span>,
+  name         <span class="code-type">VARCHAR(60)</span>  <span class="code-keyword">NOT NULL</span>,
+  licence      <span class="code-type">VARCHAR(30)</span>,
+  vehicle_id   <span class="code-type">VARCHAR(20)</span>  <span class="code-keyword">REFERENCES</span> vehicles(vehicle_id),
+  total_trips  <span class="code-type">INT</span>          <span class="code-keyword">DEFAULT</span> 0
+);
+
+<span class="code-keyword">CREATE TABLE</span> trips (
+  trip_id      <span class="code-type">VARCHAR(10)</span>  <span class="code-keyword">PRIMARY KEY</span>,
+  vehicle_id   <span class="code-type">VARCHAR(20)</span>  <span class="code-keyword">REFERENCES</span> vehicles(vehicle_id),
+  driver       <span class="code-type">VARCHAR(60)</span>,
+  route        <span class="code-type">VARCHAR(120)</span>,
+  distance_km  <span class="code-type">DECIMAL(8,2)</span>,
+  trip_date    <span class="code-type">DATE</span>
+);</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Add Vehicle</div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModalDirect()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ─── DATA STORE ───────────────────────────────────────────────
+let vehicles = [
+  {id:'TN01-AA-1234', type:'Truck',  driver:'Ravi Kumar',   loc:'Chennai',     fuel:82, status:'Active'},
+  {id:'TN02-BB-5678', type:'Van',    driver:'Priya Singh',  loc:'Coimbatore',  fuel:55, status:'Idle'},
+  {id:'TN03-CC-9012', type:'Bus',    driver:'Arun Raj',     loc:'Madurai',     fuel:23, status:'Maintenance'},
+  {id:'TN04-DD-3456', type:'Car',    driver:'Meena Devi',   loc:'Trichy',      fuel:90, status:'Active'},
+  {id:'TN05-EE-7890', type:'Truck',  driver:'Suresh Babu',  loc:'Salem',       fuel:67, status:'Active'},
+];
+let drivers = [
+  {id:'DRV-001', name:'Ravi Kumar',   lic:'TN-2018-0012345', vehicle:'TN01-AA-1234', trips:142},
+  {id:'DRV-002', name:'Priya Singh',  lic:'TN-2019-0067890', vehicle:'TN02-BB-5678', trips:98},
+  {id:'DRV-003', name:'Arun Raj',     lic:'TN-2017-0034567', vehicle:'TN03-CC-9012', trips:211},
+  {id:'DRV-004', name:'Meena Devi',   lic:'TN-2020-0089012', vehicle:'TN04-DD-3456', trips:57},
+  {id:'DRV-005', name:'Suresh Babu',  lic:'TN-2016-0023456', vehicle:'TN05-EE-7890', trips:305},
+];
+let trips = [
+  {id:'TRP-0001', vehicle:'TN01-AA-1234', driver:'Ravi Kumar',  route:'Chennai → Madurai',    km:462, date:'2026-04-07'},
+  {id:'TRP-0002', vehicle:'TN04-DD-3456', driver:'Meena Devi',  route:'Trichy → Salem',       km:148, date:'2026-04-08'},
+  {id:'TRP-0003', vehicle:'TN05-EE-7890', driver:'Suresh Babu', route:'Salem → Coimbatore',   km:176, date:'2026-04-09'},
+];
+let editTarget = null;
+let currentModal = '';
+
+// ─── CLOCK ────────────────────────────────────────────────────
+function updateClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-GB',{hour12:false});
+}
+setInterval(updateClock, 1000); updateClock();
+
+document.getElementById('dash-date').textContent =
+  new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+// ─── NAVIGATION ───────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const items = document.querySelectorAll('.nav-item');
+  const map = ['dashboard','vehicles','drivers','trips','dhtml','servlet'];
+  items.forEach((it,i) => { if(map[i]===id) it.classList.add('active'); });
+  if(id==='dashboard') renderDashboard();
+  if(id==='vehicles')  renderVehicles();
+  if(id==='drivers')   renderDrivers();
+  if(id==='trips')     renderTrips();
+  if(id==='dhtml')     refreshDOMSnapshot();
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────
+function fuelColor(f){ return f>60?'var(--green)':f>30?'var(--amber)':'var(--red)'; }
+function statusBadge(s){
+  const m={Active:'badge-active',Idle:'badge-idle',Maintenance:'badge-maint'};
+  return `<span class="badge ${m[s]||''}">${s}</span>`;
+}
+function fuelBar(f){
+  return `<div class="fuel-bar"><div class="fuel-fill" style="width:${f}%;background:${fuelColor(f)}"></div></div>`;
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────
+function renderDashboard(){
+  const counts={Active:0,Idle:0,Maintenance:0};
+  vehicles.forEach(v=>counts[v.status]++);
+  document.getElementById('kpi-total').textContent  = vehicles.length;
+  document.getElementById('kpi-active').textContent = counts.Active;
+  document.getElementById('kpi-idle').textContent   = counts.Idle;
+  document.getElementById('kpi-maint').textContent  = counts.Maintenance;
+  document.getElementById('kpi-drivers').textContent= drivers.length;
+  document.getElementById('kpi-trips').textContent  = trips.length;
+  document.getElementById('nb-vehicles').textContent= vehicles.length;
+
+  // mini table
+  document.getElementById('dash-vehicle-tbody').innerHTML = vehicles.map(v=>`
+    <tr>
+      <td style="font-weight:500;font-family:var(--font-mono);font-size:12px">${v.id}</td>
+      <td>${v.type}</td>
+      <td>${v.driver}</td>
+      <td>${fuelBar(v.fuel)} <span style="font-size:11px;color:${fuelColor(v.fuel)}">${v.fuel}%</span></td>
+      <td>${statusBadge(v.status)}</td>
+    </tr>`).join('');
+
+  // timeline
+  const icons={Active:'active',done:'done',Idle:'idle'};
+  document.getElementById('dashTrips').innerHTML = trips.slice(-4).reverse().map(t=>`
+    <div class="tl-item">
+      <div class="tl-dot done"></div>
+      <div class="tl-content">
+        <div class="tl-title">${t.route}</div>
+        <div class="tl-meta">${t.vehicle} · ${t.km} km · ${t.date}</div>
+      </div>
+    </div>`).join('');
+}
+renderDashboard();
+
+// ─── VEHICLES ─────────────────────────────────────────────────
+function renderVehicles(){
+  const q = (document.getElementById('vSearch')?.value||'').toLowerCase();
+  const f = document.getElementById('vFilter')?.value||'';
+  const rows = vehicles.filter(v=>
+    (v.id.toLowerCase().includes(q)||v.driver.toLowerCase().includes(q)||v.type.toLowerCase().includes(q)) &&
+    (!f||v.status===f));
+  document.getElementById('vTbody').innerHTML = rows.length ? rows.map((v,i)=>`
+    <tr>
+      <td style="font-family:var(--font-mono);font-size:12px;font-weight:500">${v.id}</td>
+      <td>${v.type}</td>
+      <td>${v.driver}</td>
+      <td>${v.loc}</td>
+      <td style="min-width:110px">${fuelBar(v.fuel)} <span style="font-size:11px;color:${fuelColor(v.fuel)}">${v.fuel}%</span></td>
+      <td>${statusBadge(v.status)}</td>
+      <td>
+        <button class="btn btn-edit" onclick="editVehicle(${vehicles.indexOf(v)})">Edit</button>
+        <button class="btn btn-danger" onclick="deleteVehicle(${vehicles.indexOf(v)})">Delete</button>
+      </td>
+    </tr>`).join('') :
+    `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">No vehicles found</td></tr>`;
+}
+
+function editVehicle(i){
+  editTarget = i;
+  openModal('vehicle', vehicles[i]);
+}
+function deleteVehicle(i){
+  const vid = vehicles[i].id;
+  vehicles.splice(i,1);
+  renderVehicles(); renderDashboard();
+  toast('🗑️', `Vehicle ${vid} removed`);
+}
+
+// ─── DRIVERS ──────────────────────────────────────────────────
+function renderDrivers(){
+  const q = (document.getElementById('dSearch')?.value||'').toLowerCase();
+  const rows = drivers.filter(d=>d.name.toLowerCase().includes(q)||d.id.toLowerCase().includes(q));
+  document.getElementById('dTbody').innerHTML = rows.length ? rows.map(d=>`
+    <tr>
+      <td style="font-family:var(--font-mono);font-size:12px">${d.id}</td>
+      <td style="font-weight:500">${d.name}</td>
+      <td style="font-family:var(--font-mono);font-size:12px">${d.lic}</td>
+      <td>${d.vehicle}</td>
+      <td>${d.trips}</td>
+      <td><button class="btn btn-danger" onclick="deleteDriver(${drivers.indexOf(d)})">Remove</button></td>
+    </tr>`).join('') :
+    `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem">No drivers found</td></tr>`;
+}
+function deleteDriver(i){
+  const n = drivers[i].name;
+  drivers.splice(i,1);
+  renderDrivers(); renderDashboard();
+  toast('👤', `Driver ${n} removed`);
+}
+
+// ─── TRIPS ────────────────────────────────────────────────────
+function renderTrips(){
+  document.getElementById('tTbody').innerHTML = trips.length ? trips.map((t,i)=>`
+    <tr>
+      <td style="font-family:var(--font-mono);font-size:12px">${t.id}</td>
+      <td style="font-family:var(--font-mono);font-size:12px">${t.vehicle}</td>
+      <td>${t.driver}</td>
+      <td>${t.route}</td>
+      <td>${t.km} km</td>
+      <td>${t.date}</td>
+      <td><button class="btn btn-danger" onclick="deleteTrip(${i})">Delete</button></td>
+    </tr>`).join('') :
+    `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">No trips logged</td></tr>`;
+}
+function deleteTrip(i){
+  trips.splice(i,1);
+  renderTrips(); renderDashboard();
+  toast('🗺️','Trip removed');
+}
+
+// ─── MODAL ────────────────────────────────────────────────────
+const modalTemplates = {
+  vehicle: (d)=>`
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Vehicle ID</label>
+        <input class="form-input" id="f-vid" value="${d?d.id:''}" placeholder="TN06-FF-1234"></div>
+      <div class="form-group"><label class="form-label">Type</label>
+        <select class="form-select" id="f-vtype">
+          ${['Truck','Van','Bus','Car'].map(t=>`<option${d&&d.type===t?' selected':''}>${t}</option>`).join('')}
+        </select></div>
+      <div class="form-group"><label class="form-label">Driver</label>
+        <input class="form-input" id="f-vdriver" value="${d?d.driver:''}" placeholder="Full name"></div>
+      <div class="form-group"><label class="form-label">Location</label>
+        <input class="form-input" id="f-vloc" value="${d?d.loc:''}" placeholder="City"></div>
+      <div class="form-group"><label class="form-label">Fuel %</label>
+        <input class="form-input" type="number" id="f-vfuel" min="0" max="100" value="${d?d.fuel:100}"></div>
+      <div class="form-group"><label class="form-label">Status</label>
+        <select class="form-select" id="f-vstatus">
+          ${['Active','Idle','Maintenance'].map(s=>`<option${d&&d.status===s?' selected':''}>${s}</option>`).join('')}
+        </select></div>
+    </div>`,
+  driver: ()=>`
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Full Name</label>
+        <input class="form-input" id="f-dname" placeholder="Full name"></div>
+      <div class="form-group"><label class="form-label">Licence No.</label>
+        <input class="form-input" id="f-dlic" placeholder="TN-YYYY-XXXXXXX"></div>
+      <div class="form-group full"><label class="form-label">Assigned Vehicle ID</label>
+        <input class="form-input" id="f-dveh" placeholder="e.g. TN01-AA-1234"></div>
+    </div>`,
+  trip: ()=>`
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Vehicle ID</label>
+        <input class="form-input" id="f-tveh" placeholder="Vehicle ID"></div>
+      <div class="form-group"><label class="form-label">Driver</label>
+        <input class="form-input" id="f-tdrv" placeholder="Driver name"></div>
+      <div class="form-group full"><label class="form-label">Route</label>
+        <input class="form-input" id="f-troute" placeholder="Origin → Destination"></div>
+      <div class="form-group"><label class="form-label">Distance (km)</label>
+        <input class="form-input" type="number" id="f-tkm" placeholder="0"></div>
+      <div class="form-group"><label class="form-label">Date</label>
+        <input class="form-input" type="date" id="f-tdate" value="${new Date().toISOString().split('T')[0]}"></div>
+    </div>`
+};
+const modalTitles = {vehicle:'Add Vehicle', driver:'Add Driver', trip:'Log Trip'};
+
+function openModal(type, data=null){
+  currentModal = type;
+  editTarget = data ? vehicles.indexOf(data) : null;
+  document.getElementById('modalTitle').textContent =
+    data ? 'Edit Vehicle' : modalTitles[type];
+  document.getElementById('modalBody').innerHTML = modalTemplates[type](data);
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModalDirect(){
+  document.getElementById('modalBackdrop').classList.remove('open');
+  editTarget = null;
+}
+function closeModal(e){
+  if(e.target === document.getElementById('modalBackdrop')) closeModalDirect();
+}
+function submitModal(){
+  if(currentModal==='vehicle'){
+    const obj={
+      id:     document.getElementById('f-vid').value.trim()||'VH-???',
+      type:   document.getElementById('f-vtype').value,
+      driver: document.getElementById('f-vdriver').value.trim()||'Unassigned',
+      loc:    document.getElementById('f-vloc').value.trim()||'Unknown',
+      fuel:   parseInt(document.getElementById('f-vfuel').value)||100,
+      status: document.getElementById('f-vstatus').value
+    };
+    if(editTarget !== null && editTarget >= 0) vehicles[editTarget]=obj;
+    else vehicles.push(obj);
+    renderVehicles(); renderDashboard();
+    toast('🚗', editTarget!==null?'Vehicle updated':'Vehicle added');
+  }
+  else if(currentModal==='driver'){
+    const n = document.getElementById('f-dname').value.trim();
+    if(!n) return;
+    drivers.push({
+      id:'DRV-'+String(drivers.length+1).padStart(3,'0'),
+      name:n,
+      lic: document.getElementById('f-dlic').value.trim()||'—',
+      vehicle: document.getElementById('f-dveh').value.trim()||'Unassigned',
+      trips:0
+    });
+    renderDrivers(); renderDashboard();
+    toast('👤','Driver added');
+  }
+  else if(currentModal==='trip'){
+    trips.push({
+      id:'TRP-'+String(trips.length+1).padStart(4,'0'),
+      vehicle: document.getElementById('f-tveh').value.trim()||'—',
+      driver:  document.getElementById('f-tdrv').value.trim()||'—',
+      route:   document.getElementById('f-troute').value.trim()||'—',
+      km:      parseFloat(document.getElementById('f-tkm').value)||0,
+      date:    document.getElementById('f-tdate').value
+    });
+    renderTrips(); renderDashboard();
+    toast('🗺️','Trip logged');
+  }
+  closeModalDirect();
+}
+
+// ─── TOAST ────────────────────────────────────────────────────
+function toast(icon, msg){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span class="toast-icon">${icon}</span>${msg}`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(()=>el.remove(), 3000);
+}
+
+// ─── DHTML DEMOS ──────────────────────────────────────────────
+function setColor(hex, el){
+  document.getElementById('colorBox').style.background = hex;
+  document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('active'));
+  el.classList.add('active');
+}
+function updateSize(val){
+  document.getElementById('sizeText').style.fontSize = val+'px';
+  document.getElementById('sizeVal').textContent = val;
+}
+function addTag(){
+  const inp = document.getElementById('newTagInput');
+  const val = inp.value.trim(); if(!val) return;
+  const span = document.createElement('span');
+  span.className = 'badge badge-assigned';
+  span.style.cursor = 'pointer';
+  span.title = 'Click to remove';
+  span.textContent = val;
+  span.onclick = ()=> span.remove();
+  document.getElementById('tagContainer').appendChild(span);
+  inp.value = '';
+  refreshDOMSnapshot();
+}
+function refreshDOMSnapshot(){
+  const tags = Array.from(document.getElementById('tagContainer')?.children||[])
+    .map(c=>`      <span class="badge">${c.textContent}</span>`).join('\n');
+  document.getElementById('dom-output').textContent =
+`<div id="tagContainer">
+${tags||'      (empty — add tags above)'}
+</div>
+<div id="vTbody">
+  <!-- ${vehicles.length} vehicle rows -->
+</div>
+<div id="dTbody">
+  <!-- ${drivers.length} driver rows -->
+</div>`;
+}
+refreshDOMSnapshot();
+</script>
+</body>
+</html>
